@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Hourly UV Weather Card</title>
+<style>
+  :root{
+    --cream:#f8edd6;
+    --cream2:#fff7e8;
+    --navy:#082c4a;
+    --ink:#10263a;
+    --line:#d6c5a4;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:#e7dcc7;
+    font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color:var(--ink);
+    display:flex;
+    justify-content:center;
+    padding:16px;
+  }
+  .app{width:min(100%,900px)}
+  .toolbar{
+    display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center;
+    margin-bottom:12px;
+  }
+  button{
+    border:0; border-radius:14px; padding:12px 16px; font-size:16px; font-weight:800;
+    background:var(--navy); color:#fff; box-shadow:0 4px 10px #0002;
+  }
+  button.secondary{background:#5d6c78}
+  .status{
+    text-align:center; font-size:14px; margin:8px 0 12px; min-height:20px;
+  }
+  .card{
+    background:linear-gradient(180deg,var(--cream2),var(--cream));
+    border:3px solid #202c34;
+    border-radius:24px;
+    overflow:hidden;
+    box-shadow:0 10px 30px #0002;
+  }
+  .hero{
+    padding:20px 18px 12px;
+    text-align:center;
+    position:relative;
+  }
+  .hero h1{
+    margin:0;
+    font-size:clamp(30px,6vw,56px);
+    letter-spacing:.03em;
+    line-height:.98;
+    font-weight:1000;
+  }
+  .hero .sub{
+    margin-top:12px;
+    font-size:clamp(18px,3vw,30px);
+    letter-spacing:.04em;
+  }
+  .mountains{position:absolute;left:18px;bottom:8px;font-size:48px;opacity:.7}
+  .sunny{position:absolute;right:18px;bottom:10px;font-size:52px}
+  .head, .row{
+    display:grid;
+    grid-template-columns: 1.1fr 1.35fr 1.15fr 1.25fr 1.7fr;
+    align-items:center;
+  }
+  .head{
+    background:linear-gradient(180deg,#0b3e63,#082c4a);
+    color:white;
+    font-weight:1000;
+    font-size:clamp(14px,2.2vw,22px);
+    text-align:center;
+    padding:16px 8px;
+  }
+  .head > div:not(:last-child){border-right:1px solid #ffffff33}
+  .row{
+    min-height:92px;
+    border-bottom:1px solid var(--line);
+    padding:8px;
+  }
+  .row > div{display:flex;align-items:center;justify-content:center;text-align:center}
+  .time,.temp{font-weight:1000;font-size:clamp(22px,4vw,40px)}
+  .weatherIcon{font-size:44px}
+  .uv{font-size:clamp(28px,5vw,48px);font-weight:1000}
+  .level{
+    justify-self:stretch;
+    border-radius:13px;
+    padding:11px 10px;
+    color:white;
+    font-weight:1000;
+    font-size:clamp(16px,2.5vw,27px);
+    box-shadow:inset 0 0 0 1px #0002;
+  }
+  .low{background:linear-gradient(#6b9e32,#3b7a1a)}
+  .moderate{background:linear-gradient(#f1bc12,#df9900)}
+  .high{background:linear-gradient(#ff6a0d,#f24a05)}
+  .veryhigh{background:linear-gradient(#7040b6,#51258f)}
+  .extreme{background:linear-gradient(#c43b67,#9d1948)}
+  .uv.lowtxt{color:#4d8e24}
+  .uv.modtxt{color:#e4a006}
+  .uv.hightxt{color:#f25212}
+  .uv.veryhightxt{color:#5f2da2}
+  .uv.extremetxt{color:#a52051}
+  .footer{
+    display:flex; justify-content:space-around; gap:10px; flex-wrap:wrap;
+    padding:12px 16px 14px; font-size:17px;
+  }
+  .footer b{font-weight:1000}
+  .credit{
+    text-align:center;font-size:12px;opacity:.65;padding:8px 0 2px
+  }
+  canvas{display:none}
+  @media (max-width:620px){
+    .mountains{font-size:30px;left:10px}
+    .sunny{font-size:34px;right:10px}
+    .head,.row{grid-template-columns:1fr 1fr 1.05fr 1.05fr 1.55fr}
+    .row{min-height:76px}
+    .weatherIcon{font-size:34px}
+    .level{padding:9px 5px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="toolbar">
+    <button id="refreshBtn">Use My Location & Refresh</button>
+  </div>
+  <div class="status" id="status">Tap “Use My Location & Refresh” and allow location access.</div>
+
+  <section class="card" id="weatherCard">
+    <div class="hero">
+      <div class="mountains">🌲⛰️🌲</div>
+      <h1>HOURLY UV INDEX FORECAST</h1>
+      <div class="sub" id="place">YOUR LOCATION • TODAY</div>
+      <div class="sunny">🌤️</div>
+    </div>
+
+    <div class="head">
+      <div>TIME</div><div>WEATHER</div><div>TEMP</div><div>UV INDEX</div><div>UV LEVEL</div>
+    </div>
+
+    <div id="rows"></div>
+
+    <div class="footer">
+      <div>🌡️ <b>HIGH TEMP:</b> <span id="hi">—</span></div>
+      <div>•</div>
+      <div><b>LOW TEMP:</b> <span id="lo">—</span></div>
+      <div>💧 <b>CHANCE OF RAIN:</b> <span id="rain">—</span></div>
+    </div>
+  </section>
+  <div class="credit">Weather data: Open-Meteo. Location name is estimated from your device coordinates.</div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const rowsEl = $("#rows"), statusEl = $("#status");
+
+function uvInfo(v){
+  v = Number(v || 0);
+  if (v >= 11) return ["EXTREME","extreme","extremetxt"];
+  if (v >= 8) return ["VERY HIGH","veryhigh","veryhightxt"];
+  if (v >= 6) return ["HIGH","high","hightxt"];
+  if (v >= 3) return ["MODERATE","moderate","modtxt"];
+  return ["LOW","low","lowtxt"];
+}
+function weatherIcon(code, isDay){
+  if (!isDay) return "🌙";
+  if ([0].includes(code)) return "☀️";
+  if ([1,2].includes(code)) return "🌤️";
+  if ([3].includes(code)) return "☁️";
+  if ([45,48].includes(code)) return "🌫️";
+  if ([51,53,55,56,57].includes(code)) return "🌦️";
+  if ([61,63,65,66,67,80,81,82].includes(code)) return "🌧️";
+  if ([71,73,75,77,85,86].includes(code)) return "🌨️";
+  if ([95,96,99].includes(code)) return "⛈️";
+  return "🌤️";
+}
+function fmtHour(iso){
+  const d = new Date(iso);
+  return d.toLocaleTimeString([], {hour:"numeric"});
+}
+function nearestIndex(times, targetISO){
+  let best=0, diff=Infinity;
+  const target = new Date(targetISO).getTime();
+  times.forEach((t,i)=>{
+    const d=Math.abs(new Date(t).getTime()-target);
+    if(d<diff){diff=d;best=i}
+  });
+  return best;
+}
+async function getPlace(lat,lon){
+  // Open-Meteo's geocoding endpoint is for name -> coordinates, not reliable
+  // reverse geocoding. Use OpenStreetMap Nominatim for coordinates -> place.
+  try{
+    const u = new URL("https://nominatim.openstreetmap.org/reverse");
+    u.searchParams.set("lat", lat);
+    u.searchParams.set("lon", lon);
+    u.searchParams.set("format", "jsonv2");
+    u.searchParams.set("addressdetails", "1");
+    u.searchParams.set("zoom", "10");
+    u.searchParams.set("accept-language", "en");
+
+    const r = await fetch(u.toString(), {
+      headers: { "Accept": "application/json" }
+    });
+    if(!r.ok) throw new Error("Reverse geocoding failed");
+
+    const j = await r.json();
+    const a = j.address || {};
+    const city =
+      a.city ||
+      a.town ||
+      a.village ||
+      a.hamlet ||
+      a.municipality ||
+      a.county;
+
+    // Prefer US postal abbreviation when available from ISO3166-2-lvl4,
+    // otherwise fall back to the returned state name.
+    let state = a.state || a.region || "";
+    const iso = a["ISO3166-2-lvl4"] || a["ISO3166-2-lvl6"] || "";
+    if(/^US-[A-Z]{2}$/.test(iso)) state = iso.slice(3);
+
+    if(city && state) return `${city}, ${state}`.toUpperCase();
+    if(city) return city.toUpperCase();
+    if(j.display_name) {
+      const parts = j.display_name.split(",").map(x=>x.trim()).filter(Boolean);
+      if(parts.length) return parts.slice(0,2).join(", ").toUpperCase();
+    }
+  }catch(e){
+    console.warn("City lookup failed:", e);
+  }
+
+  // Keep the app usable if the name service is temporarily unavailable.
+  return "CURRENT LOCATION";
+}
+async function fetchWeather(lat,lon){
+  const params = new URLSearchParams({
+    latitude:lat, longitude:lon,
+    temperature_unit:"fahrenheit",
+    timezone:"auto",
+    forecast_days:"2",
+    current:"temperature_2m,weather_code,is_day",
+    hourly:"temperature_2m,weather_code,precipitation_probability,is_day",
+    daily:"temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+  });
+  const weatherURL = `https://api.open-meteo.com/v1/forecast?${params}`;
+  const uvParams = new URLSearchParams({
+    latitude:lat, longitude:lon,
+    timezone:"auto",
+    forecast_days:"2",
+    hourly:"uv_index"
+  });
+  const uvURL = `https://air-quality-api.open-meteo.com/v1/air-quality?${uvParams}`;
+
+  const [wr,ur] = await Promise.all([fetch(weatherURL), fetch(uvURL)]);
+  if(!wr.ok || !ur.ok) throw new Error("Weather service returned an error.");
+  return [await wr.json(), await ur.json()];
+}
+function render(weather, uv, place){
+  $("#place").textContent = `${place} • TODAY`;
+  const now = new Date();
+  const times = weather.hourly.time;
+  let start = times.findIndex(t => new Date(t) >= new Date(now.getFullYear(),now.getMonth(),now.getDate(),now.getHours()));
+  if(start < 0) start = 0;
+  const end = Math.min(start + 10, times.length);
+
+  rowsEl.innerHTML = "";
+  for(let i=start;i<end;i++){
+    const uvIdx = nearestIndex(uv.hourly.time, times[i]);
+    const u = Math.max(0, +(uv.hourly.uv_index[uvIdx] ?? 0).toFixed(1));
+    const [label,cls,txt] = uvInfo(u);
+    const temp = Math.round(weather.hourly.temperature_2m[i]);
+    const icon = weatherIcon(weather.hourly.weather_code[i], weather.hourly.is_day[i]);
+    rowsEl.insertAdjacentHTML("beforeend", `
+      <div class="row">
+        <div class="time">${fmtHour(times[i])}</div>
+        <div class="weatherIcon">${icon}</div>
+        <div class="temp">${temp}°F</div>
+        <div class="uv ${txt}">${u}</div>
+        <div class="level ${cls}">${label} ${u===0 ? "🌙" : "☀️"}</div>
+      </div>
+    `);
+  }
+  $("#hi").textContent = `${Math.round(weather.daily.temperature_2m_max[0])}°F`;
+  $("#lo").textContent = `${Math.round(weather.daily.temperature_2m_min[0])}°F`;
+  $("#rain").textContent = `${Math.round(weather.daily.precipitation_probability_max[0] ?? 0)}%`;
+}
+async function refresh(){
+  statusEl.textContent = "Getting your location…";
+  if(!navigator.geolocation){
+    statusEl.textContent = "This browser does not support location services.";
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    try{
+      const {latitude,longitude} = pos.coords;
+      statusEl.textContent = "Loading weather and UV forecast…";
+      const place = await getPlace(latitude,longitude);
+      const [weather,uv] = await fetchWeather(latitude,longitude);
+      render(weather,uv,place);
+      statusEl.textContent = `Updated for ${place}.`;
+    }catch(e){
+      console.error(e);
+      statusEl.textContent = "I couldn't load the weather. Check your internet connection and try again.";
+    }
+  }, err=>{
+    statusEl.textContent = "Location permission was denied or unavailable. Enable location access for this page, then try again.";
+  }, {enableHighAccuracy:true, timeout:12000, maximumAge:300000});
+}
+
+$("#refreshBtn").addEventListener("click", refresh);
+
+</script>
+</body>
+</html>
